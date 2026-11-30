@@ -1,0 +1,11 @@
+# secrets and local state: never commit
+config.json
+.env
+*.token
+last_seen
+
+# test output and caches
+*.log
+__pycache__/
+.DS_Store
+.impeccable/

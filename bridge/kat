@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+"""kat: talk to Kat (kat.ai agent) through its own server on kitten.space.
+
+  kat send "text"            send a message, prints its id
+  kat send -                 send stdin as the message
+  kat read [--since ID]      print Kat's replies (newest last)
+  kat ask "text" [--wait S]  send, then wait up to S seconds (default 300) for a reply to it
+
+Config: ~/.config/kat/config.json  {"url": "https://<you>.kitten.space", "token": "..."}
+(or env KAT_URL / KAT_TOKEN). Needs Kat to serve POST/GET /message, see SPEC_FOR_KAT.md. Part of kat-plugins (bridge/).
+"""
+import json
+import os
+import sys
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+STATE = Path.home() / ".config" / "kat" / "last_seen"
+
+
+def config():
+    url, token = os.environ.get("KAT_URL"), os.environ.get("KAT_TOKEN")
+    p = Path.home() / ".config" / "kat" / "config.json"
+    if (not url or not token) and p.exists():
+        c = json.loads(p.read_text())
+        url, token = url or c.get("url"), token or c.get("token")
+    if not url or not token:
+        sys.exit("kat: no config. Create ~/.config/kat/config.json with url and token (see README).")
+    return url.rstrip("/"), token
+
+
+def call(method, path, body=None):
+    url, token = config()
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(url + path, data=data, method=method,
+                                 headers={"X-Token": token, "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return json.loads(r.read() or b"{}")
+    except urllib.error.HTTPError as e:
+        text = e.read().decode(errors="replace")[:300]
+        if e.code == 404:
+            sys.exit("kat: Kat's server has no /message route yet. Paste SPEC_FOR_KAT.md into Kat's chat.")
+        sys.exit(f"kat: HTTP {e.code}: {text}")
+    except urllib.error.URLError as e:
+        sys.exit(f"kat: can't reach {url}: {e.reason}")
+
+
+def send(text, origin):
+    r = call("POST", "/message", {"from": origin, "text": text})
+    return r.get("id")
+
+
+def read(since=None):
+    q = f"?since={since}" if since else ""
+    return call("GET", "/message" + q).get("messages", [])
+
+
+def show(msgs):
+    for m in msgs:
+        reply = f" (re {m['inReplyTo']})" if m.get("inReplyTo") else ""
+        print(f"[{m.get('at', '')}] {m.get('from', 'kat')}{reply}: {m.get('text', '')}")
+
+
+def main(argv):
+    if not argv or argv[0] in ("-h", "--help"):
+        print(__doc__)
+        return
+    origin = os.environ.get("KAT_FROM", "claude")
+    cmd, rest = argv[0], argv[1:]
+    if cmd == "send":
+        text = sys.stdin.read() if rest == ["-"] else " ".join(rest)
+        print(send(text, origin))
+    elif cmd == "read":
+        since = rest[rest.index("--since") + 1] if "--since" in rest else (
+            STATE.read_text().strip() if STATE.exists() else None)
+        msgs = read(since)
+        show(msgs)
+        if msgs and msgs[-1].get("id"):
+            STATE.parent.mkdir(parents=True, exist_ok=True)
+            STATE.write_text(str(msgs[-1]["id"]))
+    elif cmd == "ask":
+        wait = 300
+        if "--wait" in rest:
+            i = rest.index("--wait")
+            wait = int(rest[i + 1])
+            rest = rest[:i] + rest[i + 2:]
+        mid = send(" ".join(rest), origin)
+        deadline, delay = time.time() + wait, 5
+        while time.time() < deadline:
+            time.sleep(delay)
+            got = [m for m in read() if m.get("inReplyTo") == mid]
+            if got:
+                show(got)
+                return
+            delay = min(delay * 2, 60)  # back off: 5, 10, 20, 40, 60 s
+        print(f"kat: no reply to {mid} within {wait}s. Check later with: kat read")
+    else:
+        sys.exit(f"kat: unknown command {cmd!r}. Try: kat --help")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
