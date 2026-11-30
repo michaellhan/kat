@@ -1,0 +1,6 @@
+__pycache__/
+.impeccable/
+mac_test.log
+pitch.html
+out/*
+!out/Kat Sleep.shortcut
