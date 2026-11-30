@@ -4,7 +4,7 @@ One iOS shortcut that sends Apple Health sleep to [Kat](https://kat.ai) for ever
 paste your Kat link once, and it runs by itself after that.
 
 This is unofficial. I'm a Kat user, and I built it as a proposal for Kat's developer. The short pitch is at
-[michael-han.com/katsleep](https://www.michael-han.com/katsleep/). This folder (part of [kat-plugins](../README.md)) has the shortcut, a reference
+[michael-han.com/kat](https://www.michael-han.com/kat/). This folder (part of [kat-plugins](../README.md)) has the shortcut, a reference
 endpoint and tests, plus the story of how I got here.
 
 ## What I did, start to finish
