@@ -15,7 +15,7 @@ Status: waiting on Kat. The `/message` route doesn't exist yet; `SPEC_FOR_KAT.md
    {"url": "https://<you>.kitten.space", "token": "<token>"}
    ```
    Or set `KAT_URL` and `KAT_TOKEN` instead.
-3. Put `kat` on your PATH, for example `ln -s ~/projects/kat-plugins/bridge/kat ~/.local/bin/kat`, or call it by
+3. Put `kat` on your PATH, for example `ln -s ~/projects/bots/kat-plugins/bridge/kat ~/.local/bin/kat`, or call it by
    its full path.
 
 ## Use
